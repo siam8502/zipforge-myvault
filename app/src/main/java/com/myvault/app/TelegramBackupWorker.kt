@@ -61,11 +61,10 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                                 useSecretChats = false; apiId = cfg.optString("api_id").toInt(); apiHash = cfg.optString("api_hash")
                                 systemLanguageCode = java.util.Locale.getDefault().language.ifBlank { "en" }
                                 deviceModel = Build.MODEL ?: "Android"; systemVersion = Build.VERSION.RELEASE ?: "Android"
-                                applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"; enableStorageOptimizer = true; ignoreFileNames = false
+                                applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"; databaseEncryptionKey = ByteArray(0)
                             }
                             clientRef[0]?.send(p) { }
                         }
-                        is TdApi.AuthorizationStateWaitEncryptionKey -> clientRef[0]?.send(TdApi.CheckDatabaseEncryptionKey()) { }
                         is TdApi.AuthorizationStateReady -> ready.countDown()
                         is TdApi.AuthorizationStateWaitPhoneNumber,
                         is TdApi.AuthorizationStateWaitCode,
@@ -88,8 +87,8 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 if (uploadedPrefs.getBoolean(fingerprint, false)) continue
                 val done = CountDownLatch(1)
                 var success = false
-                val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, false, null)
-                val req = TdApi.SendMessage().apply { chatId = chatId; inputMessageContent = content }
+                val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, null)
+                val req = TdApi.SendMessage(chatId, 0L, null, null, content)
                 client.send(req) { result ->
                     if (result is TdApi.Message) success = true
                     done.countDown()
