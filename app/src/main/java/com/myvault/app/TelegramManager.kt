@@ -191,7 +191,7 @@ class TelegramManager(private val context: Context) {
         if (!ready || !file.isFile) return false
         val id = selectedChatId ?: prefs.getString("selected_channel_id", null)?.toLongOrNull() ?: return false
         val content = TdApi.InputMessageDocument().apply {
-            document = TdApi.InputFileLocal(file.absolutePath)
+            document = TdApi.InputFileLocal(file.absolutePath) as TdApi.InputFile
         }
         val request = TdApi.SendMessage().apply { chatId = id; inputMessageContent = content }
         send(request) { result ->
