@@ -63,3 +63,10 @@ See [CLOUD_ACCOUNT_SETUP.md](CLOUD_ACCOUNT_SETUP.md) for exact Google Drive OAut
 
 ## Personal cloud architecture
 See [PERSONAL_CLOUD_INTEGRATION.md](PERSONAL_CLOUD_INTEGRATION.md) for the multiple-account Google OAuth design, Telegram TDLib native integration requirements, security model, and acceptance tests.
+
+
+## Important build status
+This ZIP builds a **local-first Android starter APK**, not a completed cloud-backup client. The account rows now open setup panels and official documentation, but neither provider is authenticated in this build. Telegram requires a native TDLib integration; Google Drive requires Android OAuth plus Drive API integration. Do not treat the visible setup panels as a successful connection. Imported files remain in app-private local storage.
+
+## Build
+Push this folder to a GitHub repository and run **Actions → Build MyVault APK → Run workflow**. Download the `MyVault-debug-apk` artifact from the completed workflow.

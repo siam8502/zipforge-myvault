@@ -50,6 +50,11 @@ class MainActivity : ComponentActivity() {
             return arr.toString()
         }
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun openUrl(url: String) {
+            if (url.startsWith("https://")) runOnUiThread {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        }
     }
 
     private fun importFile(uri: Uri) {
