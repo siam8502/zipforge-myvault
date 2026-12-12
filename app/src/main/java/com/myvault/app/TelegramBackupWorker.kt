@@ -88,7 +88,7 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 val done = CountDownLatch(1)
                 var success = false
                 val content = TdApi.InputMessageDocument().apply {
-                    document = TdApi.InputFileLocal(file.absolutePath) as TdApi.InputFile
+                    document = TdApi.InputFileLocal(file.absolutePath)
                 }
                 val req = TdApi.SendMessage().apply { chatId = channelId; inputMessageContent = content }
                 client.send(req) { result ->
