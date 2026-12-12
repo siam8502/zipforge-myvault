@@ -192,6 +192,23 @@ def applyZipForgeAndroidConfig = { androidExt ->
     try { androidExt.buildFeatures.buildConfig = true } catch (ignored) {}
     try { androidExt.lint.abortOnError = false; androidExt.lint.checkReleaseBuilds = false } catch (ignored) {}
     try { androidExt.lintOptions.abortOnError = false; androidExt.lintOptions.checkReleaseBuilds = false } catch (ignored) {}
+    def ksPath = System.getenv('ZIPFORGE_KEYSTORE_PATH')
+    if (ksPath != null && !ksPath.trim().isEmpty()) {
+        def ksFile = new File(ksPath)
+        if (ksFile.exists()) {
+            def sc = androidExt.signingConfigs.maybeCreate('zipforgeRelease')
+            sc.storeFile = ksFile
+            sc.storePassword = System.getenv('ZIPFORGE_KEYSTORE_PASS')
+            sc.keyAlias = System.getenv('ZIPFORGE_KEY_ALIAS')
+            sc.keyPassword = System.getenv('ZIPFORGE_KEY_PASS')
+            def relBt = androidExt.buildTypes.findByName('release')
+            if (relBt != null) {
+                relBt.signingConfig = sc
+                try { if (!false) relBt.shrinkResources = false } catch (ignored) {}
+                try { relBt.minifyEnabled = false } catch (ignored) {}
+            }
+        }
+    }
 }
 
 allprojects { proj ->

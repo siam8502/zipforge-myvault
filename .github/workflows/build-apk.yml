@@ -1,4 +1,4 @@
-name: Build myvault Debug APK
+name: Build myvault Release APK
 
 on: [push, workflow_dispatch]
 
@@ -16,6 +16,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
       - name: Prepare Android Environment
+        env:
+          ZIPFORGE_KEYSTORE_B64: ${{ secrets.ZIPFORGE_KEYSTORE_B64 }}
+          ZIPFORGE_KEYSTORE_PASS: ${{ secrets.ZIPFORGE_KEYSTORE_PASS }}
+          ZIPFORGE_KEY_ALIAS: ${{ secrets.ZIPFORGE_KEY_ALIAS }}
+          ZIPFORGE_KEY_PASS: ${{ secrets.ZIPFORGE_KEY_PASS }}
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
@@ -37,6 +42,9 @@ jobs:
               "$SDKMGR" "platforms;android-36" >/dev/null 2>&1 || true
             fi
           done
+          echo "$ZIPFORGE_KEYSTORE_B64" | base64 -d > /tmp/zipforge-release.jks
+          echo "ZIPFORGE_KEYSTORE_PATH=/tmp/zipforge-release.jks" >> $GITHUB_ENV
+          echo "ZIPFORGE_MINIFY=false" >> $GITHUB_ENV
           python3 .zipforge/apply_android_branding.py --app-name "MyVault" --version-name "4.0.0" --version-code "1" --icon-path ".zipforge/app_icon.png" --fg-path ".zipforge/app_icon_fg.png" --bg-path ".zipforge/app_icon_bg.png"
           mkdir -p ~/.gradle/init.d
           cp .zipforge/zipforge_init.gradle ~/.gradle/init.d/zipforge-customize.gradle
@@ -45,13 +53,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.2'
-      - name: Build Debug APK
+      - name: Build Signed Release APK
+        env:
+          ZIPFORGE_KEYSTORE_PASS: ${{ secrets.ZIPFORGE_KEYSTORE_PASS }}
+          ZIPFORGE_KEY_ALIAS: ${{ secrets.ZIPFORGE_KEY_ALIAS }}
+          ZIPFORGE_KEY_PASS: ${{ secrets.ZIPFORGE_KEY_PASS }}
         run: |
           set -o pipefail
           BUILD_OK=0
           for ATTEMPT in 1 2 3 4 5; do
             echo "::notice::ZipForge Build Attempt $ATTEMPT/5"
-            if gradle assembleDebug --no-daemon --build-cache --console=plain 2>&1 | tee /tmp/zipforge_build.log; then
+            if gradle assembleRelease --no-daemon --build-cache --console=plain 2>&1 | tee /tmp/zipforge_build.log; then
               BUILD_OK=1
               break
             fi
@@ -70,4 +82,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: myvault-apk
-          path: '**/build/outputs/apk/**/*.apk'
+          path: '**/build/outputs/apk/release/*.apk'
