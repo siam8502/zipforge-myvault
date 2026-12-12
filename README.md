@@ -85,3 +85,7 @@ Push this folder to a GitHub repository and run **Actions → Build MyVault APK 
 4. This is configuration only. It does not yet log in or upload anything. The next milestone must add the official TDLib Android native build, phone/OTP/2FA authorization, private-channel selection, resumable upload queue and restore manifest.
 
 TDLib Android native build instructions: https://github.com/tdlib/td/tree/master/example/android. TDLib's own docs explain that Android requires native libraries and Java/JNI bindings; this cannot be replaced by a Telegram bot token.
+
+## Telegram TDLib milestone (v1.2.0)
+
+The Android app now includes a real TDLib user-account login flow and manual upload of files imported into MyVault. See `TELEGRAM_TDLIB_SETUP.md` for setup and exact scope. Automatic Telegram cloud backup and restore are not yet included; the existing WorkManager job remains local-only.

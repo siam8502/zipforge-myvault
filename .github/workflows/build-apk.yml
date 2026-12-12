@@ -37,14 +37,14 @@ jobs:
               "$SDKMGR" "platforms;android-36" >/dev/null 2>&1 || true
             fi
           done
-          python3 .zipforge/apply_android_branding.py --app-name "MyVault" --version-name "3.0.0" --version-code "1" --icon-path ".zipforge/app_icon.png" --fg-path ".zipforge/app_icon_fg.png" --bg-path ".zipforge/app_icon_bg.png"
+          python3 .zipforge/apply_android_branding.py --app-name "MyVault" --version-name "4.0.0" --version-code "1" --icon-path ".zipforge/app_icon.png" --fg-path ".zipforge/app_icon_fg.png" --bg-path ".zipforge/app_icon_bg.png"
           mkdir -p ~/.gradle/init.d
           cp .zipforge/zipforge_init.gradle ~/.gradle/init.d/zipforge-customize.gradle
           printf "org.gradle.caching=true\norg.gradle.parallel=true\norg.gradle.java.installations.auto-download=true\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.suppressUnsupportedCompileSdk=34,35,36\norg.gradle.jvmargs=-Xmx2560m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8\nkotlin.daemon.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8\n" >> ~/.gradle/gradle.properties
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.2'
       - name: Build Debug APK
         run: |
           set -o pipefail

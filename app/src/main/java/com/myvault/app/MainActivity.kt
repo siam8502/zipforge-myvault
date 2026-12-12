@@ -29,6 +29,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private lateinit var telegram: TelegramManager
     private val vaultDir by lazy { File(filesDir, "myvault_files").apply { mkdirs() } }
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        telegram = TelegramManager(this)
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun autoBackupEnabled(): String = getSharedPreferences("backup", MODE_PRIVATE).getBoolean("enabled", false).toString()
         @JavascriptInterface fun backupStatus(): String {
             val p = getSharedPreferences("backup", MODE_PRIVATE)
-            return when { p.getString("folder_uri", null) == null -> "Choose a folder first"; p.getBoolean("enabled", false) -> "Automatic backup enabled"; else -> "Folder selected · automatic backup paused" }
+            return when { p.getString("folder_uri", null) == null -> "Choose a folder first"; p.getBoolean("enabled", false) -> "Automatic local folder copy enabled"; else -> "Folder selected · automatic local copy paused" }
         }
         @JavascriptInterface fun setAutoBackup(enabled: Boolean) {
             getSharedPreferences("backup", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
@@ -98,20 +100,35 @@ class MainActivity : ComponentActivity() {
                 val payload = JSONObject().put("api_id", apiId.trim()).put("api_hash", apiHash.trim()).put("channel", channelName.trim().ifBlank { "MyVault Backup" }).toString()
                 val encrypted = encryptSecret(payload)
                 getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().putString("config", encrypted).apply()
-                "Telegram API details saved encrypted on this device. Login and cloud upload are not active until the TDLib connection module is built and initialized."
+                "Telegram API details saved encrypted on this device. You can now connect using TDLib."
             } catch (e: Exception) { "Could not securely save Telegram settings: ${e.message ?: "unknown error"}" }
         }
-        @JavascriptInterface fun telegramSetupStatus(): String = if (getSharedPreferences("telegram_secure", MODE_PRIVATE).contains("config")) "API details saved on this device · Telegram login not connected" else "API details not configured"
+        @JavascriptInterface fun telegramSetupStatus(): String = if (getSharedPreferences("telegram_secure", MODE_PRIVATE).contains("config")) "API details saved on this device · ${telegram.status()}" else "API details not configured"
         @JavascriptInterface fun clearTelegramConfig(): String {
             getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().clear().apply()
             return "Saved Telegram API settings cleared from this device."
         }
+        @JavascriptInterface fun connectTelegram(): String = telegram.connect()
+        @JavascriptInterface fun submitTelegramPhone(phone: String): String = telegram.submitPhone(phone)
+        @JavascriptInterface fun submitTelegramCode(code: String): String = telegram.submitCode(code)
+        @JavascriptInterface fun submitTelegramPassword(password: String): String = telegram.submitPassword(password)
+        @JavascriptInterface fun refreshTelegramChannels(): String = telegram.refreshChannels()
+        @JavascriptInterface fun selectTelegramChannel(chatId: String): String = chatId.toLongOrNull()?.let { telegram.selectChannel(it) } ?: "Invalid channel selection."
+        @JavascriptInterface fun uploadTelegramFiles(): String = telegram.uploadLocalFiles()
+        @JavascriptInterface fun telegramConnectionStatus(): String = telegram.status()
+        @JavascriptInterface fun logoutTelegram(): String = telegram.logout()
+        @JavascriptInterface fun setTelegramAutoUpload(enabled: Boolean) { getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().putBoolean("auto_upload_imports", enabled).apply() }
+        @JavascriptInterface fun telegramAutoUploadEnabled(): String = getSharedPreferences("telegram_secure", MODE_PRIVATE).getBoolean("auto_upload_imports", false).toString()
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun openUrl(url: String) {
             if (url.startsWith("https://")) runOnUiThread {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             }
         }
+    }
+
+    internal fun dispatchTelegramEvent(event: JSONObject) {
+        if (::web.isInitialized) web.evaluateJavascript("window.onTelegramEvent && window.onTelegramEvent(${event});", null)
     }
 
     private fun encryptSecret(plain: String): String {
@@ -130,7 +147,11 @@ class MainActivity : ComponentActivity() {
         return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
-    private fun decryptSecret(encoded: String): String {
+    internal fun decryptTelegramConfig(encoded: String): String {
+        return decryptSecretInternal(encoded)
+    }
+
+    private fun decryptSecretInternal(encoded: String): String {
         val raw = Base64.decode(encoded, Base64.NO_WRAP)
         require(raw.size > 12) { "Invalid encrypted settings" }
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -142,7 +163,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readTelegramConfigForNativeModule(): JSONObject? {
         val encrypted = getSharedPreferences("telegram_secure", MODE_PRIVATE).getString("config", null) ?: return null
-        return try { JSONObject(decryptSecret(encrypted)) } catch (_: Exception) { null }
+        return try { JSONObject(decryptSecretInternal(encrypted)) } catch (_: Exception) { null }
     }
 
     private fun scheduleBackup(enabled: Boolean) {
@@ -173,6 +194,10 @@ class MainActivity : ComponentActivity() {
             val result = JSONObject().put("ok", true).put("name", destination.name)
                 .put("size", destination.length())
             web.evaluateJavascript("window.onMyVaultImport && window.onMyVaultImport(${result});", null)
+            if (getSharedPreferences("telegram_secure", MODE_PRIVATE).getBoolean("auto_upload_imports", false)) {
+                val queued = telegram.uploadFile(destination)
+                if (!queued) dispatchTelegramEvent(JSONObject().put("type", "status").put("value", "Auto-upload is enabled, but Telegram is not connected or no backup channel is selected."))
+            }
         } catch (e: Exception) {
             val result = JSONObject().put("ok", false).put("error", e.message ?: "Import failed")
             web.evaluateJavascript("window.onMyVaultImport && window.onMyVaultImport(${result});", null)
