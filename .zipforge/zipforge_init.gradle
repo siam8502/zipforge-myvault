@@ -188,7 +188,7 @@ def applyZipForgeAndroidConfig = { androidExt ->
     } catch (ignored) {}
     try { androidExt.defaultConfig.applicationId = 'com.myvault.app' } catch (ignored) {}
     try { androidExt.defaultConfig.versionCode = 1 } catch (ignored) {}
-    try { androidExt.defaultConfig.versionName = '5.0.0' } catch (ignored) {}
+    try { androidExt.defaultConfig.versionName = '4.0.0' } catch (ignored) {}
     try { androidExt.buildFeatures.buildConfig = true } catch (ignored) {}
     try { androidExt.lint.abortOnError = false; androidExt.lint.checkReleaseBuilds = false } catch (ignored) {}
     try { androidExt.lintOptions.abortOnError = false; androidExt.lintOptions.checkReleaseBuilds = false } catch (ignored) {}

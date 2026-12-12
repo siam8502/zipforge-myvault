@@ -45,7 +45,7 @@ jobs:
           echo "$ZIPFORGE_KEYSTORE_B64" | base64 -d > /tmp/zipforge-release.jks
           echo "ZIPFORGE_KEYSTORE_PATH=/tmp/zipforge-release.jks" >> $GITHUB_ENV
           echo "ZIPFORGE_MINIFY=false" >> $GITHUB_ENV
-          python3 .zipforge/apply_android_branding.py --app-name "MyVault" --version-name "5.0.0" --version-code "1" --icon-path ".zipforge/app_icon.png" --fg-path ".zipforge/app_icon_fg.png" --bg-path ".zipforge/app_icon_bg.png"
+          python3 .zipforge/apply_android_branding.py --app-name "MyVault" --version-name "4.0.0" --version-code "1" --icon-path ".zipforge/app_icon.png" --fg-path ".zipforge/app_icon_fg.png" --bg-path ".zipforge/app_icon_bg.png"
           mkdir -p ~/.gradle/init.d
           cp .zipforge/zipforge_init.gradle ~/.gradle/init.d/zipforge-customize.gradle
           printf "org.gradle.caching=true\norg.gradle.parallel=true\norg.gradle.java.installations.auto-download=true\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.suppressUnsupportedCompileSdk=34,35,36\norg.gradle.jvmargs=-Xmx2560m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8\nkotlin.daemon.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8\n" >> ~/.gradle/gradle.properties
