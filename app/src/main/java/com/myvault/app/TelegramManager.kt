@@ -66,12 +66,9 @@ class TelegramManager(private val context: Context) {
                     deviceModel = Build.MODEL ?: "Android"
                     systemVersion = Build.VERSION.RELEASE ?: "Android"
                     applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"
-                    enableStorageOptimizer = true
-                    ignoreFileNames = false
                 }
                 send(p)
             }
-            is TdApi.AuthorizationStateWaitEncryptionKey -> send(TdApi.CheckDatabaseEncryptionKey())
             is TdApi.AuthorizationStateWaitPhoneNumber -> emit("auth", "phone")
             is TdApi.AuthorizationStateWaitCode -> emit("auth", "code")
             is TdApi.AuthorizationStateWaitPassword -> emit("auth", "password")
@@ -162,7 +159,9 @@ class TelegramManager(private val context: Context) {
     fun uploadFile(file: File): Boolean {
         if (!ready || !file.isFile) return false
         val id = selectedChatId ?: prefs.getString("selected_channel_id", null)?.toLongOrNull() ?: return false
-        val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, false, null)
+        val content = TdApi.InputMessageDocument().apply {
+            document = TdApi.InputFileLocal(file.absolutePath)
+        }
         val request = TdApi.SendMessage().apply { chatId = id; inputMessageContent = content }
         send(request) { result ->
             if (result is TdApi.Message) emit("upload", JSONObject().put("name", file.name).put("ok", true).put("messageId", result.id.toString()))
