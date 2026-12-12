@@ -1,2 +1,65 @@
-# zipforge-myvault
-Automated Android APK build workspace created by ZipForge
+# MyVault Android Starter
+
+A GitHub Actions-buildable Android starter for the MyVault concept.
+
+## Included and working
+- Android project (Kotlin + WebView UI)
+- Minimalist Home, Gallery, Files and Profile screens
+- Android system file picker
+- Import selected files into app-private storage
+- List imported files and display sizes
+- Light/dark theme toggle
+- GitHub Actions workflow that builds a debug APK
+
+## Not yet implemented
+This is an honest starter build, not the finished cloud-storage product.
+- Google Drive OAuth and API operations
+- Personal Telegram account integration through TDLib
+- Automatic background backup
+- Cloud quota aggregation
+- Encrypted Private Vault / biometric lock
+- AI face grouping and cross-device restore
+
+The interface labels these providers as not connected. No fake connection or upload success is shown.
+
+## Build APK with GitHub
+1. Create a new GitHub repository.
+2. Upload the contents of this ZIP to the repository root (not the ZIP file itself).
+3. Open the repository's **Actions** tab.
+4. Select **Build MyVault APK**.
+5. Press **Run workflow** (or push to main).
+6. Open the completed workflow run.
+7. Under Artifacts, download **MyVault-debug-apk**.
+8. Extract the artifact ZIP to get `app-debug.apk`.
+
+## Local build
+Requires JDK 17 and Gradle 8.7 or compatible:
+```bash
+gradle :app:assembleDebug
+```
+APK output:
+`app/build/outputs/apk/debug/app-debug.apk`
+
+## Package details
+- Application ID: `com.myvault.app`
+- Version: `1.0.0`
+- Minimum Android: API 23
+- Target SDK: 35
+
+## Next engineering steps
+### Google Drive
+Register an Android OAuth client in Google Cloud Console, configure the package name and signing SHA-1, then implement authorization and Drive API operations. Use secure token storage and least-privilege scopes.
+
+### Telegram
+Register Telegram API credentials and integrate the Android TDLib native library. Implement personal-account authorization, chat selection, file transfer queue, and durable file/message identifiers. Never substitute a bot token for personal-account login.
+
+### Security
+Before production use, implement Android Keystore-backed encryption, biometric authentication, backup manifest integrity, and secure token storage. Do not store secrets in JavaScript assets.
+
+
+## Cloud provider setup
+See [CLOUD_ACCOUNT_SETUP.md](CLOUD_ACCOUNT_SETUP.md) for exact Google Drive OAuth scopes, Telegram TDLib credentials, and safe configuration instructions. Real cloud connections are not yet implemented in this starter.
+
+
+## Personal cloud architecture
+See [PERSONAL_CLOUD_INTEGRATION.md](PERSONAL_CLOUD_INTEGRATION.md) for the multiple-account Google OAuth design, Telegram TDLib native integration requirements, security model, and acceptance tests.

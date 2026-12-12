@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<title>MyVault</title>
+<style>
+:root{--bg:#faf9fb;--card:#fff;--ink:#111;--muted:#85858b;--line:#ecebef;--soft:#f4f2f5;--accent:#111}
+[data-theme=dark]{--bg:#111114;--card:#1d1d22;--ink:#f7f7f8;--muted:#aaaab2;--line:#303037;--soft:#27272e;--accent:#f7f7f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,Roboto,Arial,sans-serif;padding-bottom:105px}
+header{padding:28px 22px 16px;display:flex;align-items:center;justify-content:space-between}h1{font-size:35px;margin:0;font-weight:800;letter-spacing:-1.5px}.avatar{width:46px;height:46px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:20px}
+main{padding:0 18px}.screen{display:none}.screen.active{display:block}.card{background:var(--card);border-radius:25px;padding:20px;margin:12px 0;box-shadow:0 5px 24px #00000008}.eyebrow{font-size:14px;color:var(--muted);font-weight:650}.storage{display:flex;align-items:center;gap:20px;margin-top:16px}.ring{width:112px;height:112px;border-radius:50%;background:conic-gradient(var(--ink) 0 61%,var(--soft) 61% 100%);display:grid;place-items:center;flex-shrink:0}.ring:before{content:"";width:87px;height:87px;background:var(--card);border-radius:50%;grid-area:1/1}.ring b{z-index:1;grid-area:1/1;font-size:26px}.big{font-size:22px;font-weight:800}.muted{color:var(--muted);font-size:14px;margin-top:5px}.section-title{font-size:23px;font-weight:800;margin:28px 2px 12px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{background:var(--card);border-radius:20px;padding:17px 12px;min-height:110px}.ico{width:43px;height:43px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:21px;margin-bottom:12px}.tile b{display:block;font-size:15px}.tile small{color:var(--muted)}button{border:0;background:var(--ink);color:var(--bg);border-radius:17px;padding:16px 18px;font-size:15px;font-weight:750;width:100%;cursor:pointer}.btn-light{background:var(--soft);color:var(--ink)}.row{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row .ico{margin:0;flex-shrink:0}.row .desc{flex:1}.row b{font-size:16px}.row small{display:block;color:var(--muted);margin-top:4px}.pill{font-size:12px;background:var(--soft);padding:7px 10px;border-radius:20px;color:var(--muted)}.nav{position:fixed;bottom:15px;left:14px;right:14px;background:var(--card);border-radius:36px;box-shadow:0 8px 35px #0002;display:flex;justify-content:space-around;align-items:center;padding:9px 7px;z-index:5}.nav button{width:auto;min-width:47px;background:transparent;color:var(--muted);padding:12px 10px;border-radius:28px;font-size:20px}.nav button.selected{background:var(--ink);color:var(--bg);font-size:13px;padding:14px 17px}.nav .plus{background:var(--ink);color:var(--bg);font-size:28px;width:58px;height:58px;padding:0}.tabs{display:flex;gap:8px;overflow:auto;margin:15px 0}.tabs button{width:auto;white-space:nowrap;padding:12px 18px;background:var(--soft);color:var(--ink)}.tabs button.on{background:var(--ink);color:var(--bg)}.file{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line)}.empty{text-align:center;color:var(--muted);padding:28px 8px}.notice{background:var(--soft);padding:14px;border-radius:16px;color:var(--muted);font-size:13px;line-height:1.5}.switch{accent-color:#111;width:20px;height:20px}
+</style>
+</head>
+<body>
+<header><h1 id="heading">MyVault</h1><div class="avatar">M</div></header>
+<main>
+<section id="home" class="screen active">
+ <div class="card" style="background:var(--ink);color:var(--bg)">
+  <div style="display:flex;align-items:center;gap:14px"><span style="font-size:28px">☁</span><div style="flex:1"><b style="font-size:21px">Backup overview</b><div style="opacity:.7;font-size:13px;margin-top:4px">Your personal storage hub</div></div><span>›</span></div>
+ </div>
+ <div class="card"><div class="eyebrow">Storage overview</div><div class="storage"><div class="ring"><b>--</b></div><div><div class="big">Your storage</div><div class="muted">Connect a cloud provider to view quota</div></div></div><div class="notice" style="margin-top:18px">Google Drive and Telegram have separate quotas. MyVault will show each provider independently when connected.</div></div>
+ <div class="section-title">Your library</div>
+ <div class="grid"><div class="tile"><div class="ico">▧</div><b>Photos</b><small id="photoCount">0 items</small></div><div class="tile"><div class="ico">▶</div><b>Videos</b><small>Local imports</small></div><div class="tile"><div class="ico">▤</div><b>Documents</b><small id="docCount">0 items</small></div></div>
+ <div style="margin:20px 0"><button onclick="chooseFile()">☁ &nbsp; Import files</button></div>
+ <div class="section-title">Cloud accounts</div>
+ <div class="card"><div class="row"><div class="ico">G</div><div class="desc"><b>Google Drive</b><small>Multiple account support planned</small></div><span class="pill">Not connected</span></div><div class="row"><div class="ico">➤</div><div class="desc"><b>Telegram</b><small>Personal account via TDLib</small></div><span class="pill">Not connected</span></div></div>
+ <div class="section-title">Recent files</div><div class="card" id="recentFiles"><div class="empty">No files imported yet.</div></div>
+</section>
+<section id="gallery" class="screen">
+ <div class="tabs"><button class="on" onclick="galleryFilter(this,'All')">All</button><button onclick="galleryFilter(this,'Photos')">Photos</button><button onclick="galleryFilter(this,'Videos')">Videos</button><button onclick="galleryFilter(this,'Favorites')">Favorites</button></div>
+ <div class="tabs"><button class="on">Timeline</button><button>List</button></div>
+ <div class="card"><div class="section-title" style="margin-top:0">Your gallery</div><div class="empty">Imported media will appear here. Cloud gallery sync requires provider authorization.</div></div>
+</section>
+<section id="files" class="screen">
+ <div class="tabs"><button class="on">All</button><button>Device</button><button>Drive</button><button>Telegram</button></div>
+ <div class="card"><div class="section-title" style="margin-top:0">My files</div><div id="fileList" class="empty">Loading files…</div></div>
+ <button onclick="chooseFile()">＋ &nbsp; Import a file</button>
+</section>
+<section id="profile" class="screen">
+ <div class="card"><div class="row"><div class="avatar">M</div><div class="desc"><b>MyVault user</b><small>Personal storage space</small></div></div></div>
+ <div class="card">
+ <div class="row"><div class="ico">G</div><div class="desc"><b>Google Drive accounts</b><small>Connect and manage accounts</small></div><span>›</span></div>
+ <div class="row"><div class="ico">➤</div><div class="desc"><b>Telegram storage</b><small>Native TDLib module required</small></div><span>›</span></div>
+ <div class="row"><div class="ico">♙</div><div class="desc"><b>Privacy & Security</b><small>Vault integration not enabled yet</small></div><span>›</span></div>
+ <div class="row"><div class="ico">◐</div><div class="desc"><b>Appearance</b><small>Light / Dark</small></div><span>›</span></div>
+ </div>
+ <div class="card"><button class="btn-light" onclick="toggleTheme()">Toggle light / dark theme</button></div>
+ <div class="notice">MyVault starter build. Cloud providers and encrypted vault are not yet connected. Your imported files are stored in this app's private storage.</div>
+</section>
+</main>
+<nav class="nav">
+ <button class="selected" onclick="show('home',this)">⌂ <span>Home</span></button>
+ <button onclick="show('gallery',this)">▧</button>
+ <button class="plus" onclick="chooseFile()">＋</button>
+ <button onclick="show('files',this)">▰</button>
+ <button onclick="show('profile',this)">♙</button>
+</nav>
+<script>
+function show(id,el){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('selected'));if(el)el.classList.add('selected');document.getElementById('heading').textContent=({home:'MyVault',gallery:'Gallery',files:'Files',profile:'Profile'})[id];if(id==='files'||id==='home')refreshFiles();}
+function chooseFile(){if(window.AndroidVault)AndroidVault.chooseFile();else alert('File picker is available in the Android APK.');}
+function refreshFiles(){if(!window.AndroidVault)return;try{let a=JSON.parse(AndroidVault.listFiles());let box=document.getElementById('fileList'),recent=document.getElementById('recentFiles');if(!a.length){box.innerHTML='<div class="empty">No files imported yet.</div>';recent.innerHTML='<div class="empty">No files imported yet.</div>';return;}let html=a.map(f=>'<div class="file"><span>▤ &nbsp; '+escapeHtml(f.name)+'</span><small>'+formatSize(f.size)+'</small></div>').join('');box.innerHTML=html;recent.innerHTML=html;document.getElementById('docCount').textContent=a.length+' items';}catch(e){}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function formatSize(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(1)+' MB';}
+window.onMyVaultImport=function(r){if(r.ok){alert('Imported: '+r.name);refreshFiles();}else alert('Import failed: '+r.error);};
+function toggleTheme(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'':'dark';}
+function galleryFilter(el,name){document.querySelectorAll('#gallery .tabs:first-child button').forEach(x=>x.classList.remove('on'));el.classList.add('on');}
+refreshFiles();
+</script>
+</body></html>
