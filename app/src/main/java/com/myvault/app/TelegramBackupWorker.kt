@@ -26,7 +26,7 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val prefs = applicationContext.getSharedPreferences("telegram_secure", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("background_backup", false) && !inputData.getBoolean("manual", false)) return Result.success()
         setForeground(createForegroundInfo())
-        val chatId = prefs.getString("selected_channel_id", null)?.toLongOrNull() ?: return Result.failure()
+        val channelId = prefs.getString("selected_channel_id", null)?.toLongOrNull() ?: return Result.failure()
         val liveManager = TelegramSessionRegistry.manager
         if (liveManager != null && liveManager.hasClient()) {
             if (!liveManager.isReady()) return Result.retry()
@@ -61,11 +61,10 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                                 useSecretChats = false; apiId = cfg.optString("api_id").toInt(); apiHash = cfg.optString("api_hash")
                                 systemLanguageCode = java.util.Locale.getDefault().language.ifBlank { "en" }
                                 deviceModel = Build.MODEL ?: "Android"; systemVersion = Build.VERSION.RELEASE ?: "Android"
-                                applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"; enableStorageOptimizer = true; ignoreFileNames = false
+                                applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"
                             }
                             clientRef[0]?.send(p) { }
                         }
-                        is TdApi.AuthorizationStateWaitEncryptionKey -> clientRef[0]?.send(TdApi.CheckDatabaseEncryptionKey()) { }
                         is TdApi.AuthorizationStateReady -> ready.countDown()
                         is TdApi.AuthorizationStateWaitPhoneNumber,
                         is TdApi.AuthorizationStateWaitCode,
@@ -89,7 +88,7 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 val done = CountDownLatch(1)
                 var success = false
                 val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, false, null)
-                val req = TdApi.SendMessage().apply { chatId = chatId; inputMessageContent = content }
+                val req = TdApi.SendMessage().apply { chatId = channelId; inputMessageContent = content }
                 client.send(req) { result ->
                     if (result is TdApi.Message) success = true
                     done.countDown()

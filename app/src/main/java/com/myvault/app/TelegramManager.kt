@@ -86,12 +86,9 @@ class TelegramManager(private val context: Context) {
                     deviceModel = Build.MODEL ?: "Android"
                     systemVersion = Build.VERSION.RELEASE ?: "Android"
                     applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"
-                    enableStorageOptimizer = true
-                    ignoreFileNames = false
                 }
                 send(p)
             }
-            is TdApi.AuthorizationStateWaitEncryptionKey -> send(TdApi.CheckDatabaseEncryptionKey())
             is TdApi.AuthorizationStateWaitPhoneNumber -> emit("auth", "phone")
             is TdApi.AuthorizationStateWaitCode -> emit("auth", "code")
             is TdApi.AuthorizationStateWaitPassword -> emit("auth", "password")
