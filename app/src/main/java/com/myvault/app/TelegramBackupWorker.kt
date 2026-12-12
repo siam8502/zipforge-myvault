@@ -15,7 +15,7 @@ import java.io.File
 import java.security.KeyStore
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import javax.crypto.Cipher
+javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import android.util.Base64
@@ -88,7 +88,7 @@ class TelegramBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 val done = CountDownLatch(1)
                 var success = false
                 val content = TdApi.InputMessageDocument().apply {
-                    document = TdApi.InputFileLocal(file.absolutePath) as TdApi.InputFile
+                    document = TdApi.InputFileLocal(file.absolutePath)
                 }
                 val req = TdApi.SendMessage().apply {
                     this.chatId = chatId
