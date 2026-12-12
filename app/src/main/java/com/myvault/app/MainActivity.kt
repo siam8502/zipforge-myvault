@@ -13,6 +13,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.ExistingWorkPolicy
+import androidx.work.Data
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
@@ -115,9 +120,26 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun refreshTelegramChannels(): String = telegram.refreshChannels()
         @JavascriptInterface fun selectTelegramChannel(chatId: String): String = chatId.toLongOrNull()?.let { telegram.selectChannel(it) } ?: "Invalid channel selection."
         @JavascriptInterface fun uploadTelegramFiles(): String = telegram.uploadLocalFiles()
+        @JavascriptInterface fun setTelegramBackgroundBackup(enabled: Boolean) {
+            getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().putBoolean("background_backup", enabled).apply()
+            scheduleTelegramBackup(enabled)
+        }
+        @JavascriptInterface fun telegramBackgroundBackupEnabled(): String = getSharedPreferences("telegram_secure", MODE_PRIVATE).getBoolean("background_backup", false).toString()
+        @JavascriptInterface fun telegramBackgroundBackupStatus(): String = getSharedPreferences("telegram_secure", MODE_PRIVATE).getString("last_background_backup", "No background Telegram backup yet.") ?: "No background Telegram backup yet."
+        @JavascriptInterface fun runTelegramBackupNow(): String {
+            val p = getSharedPreferences("telegram_secure", MODE_PRIVATE)
+            if (!p.contains("selected_channel_id")) return "Select a Telegram backup channel first."
+            val request = OneTimeWorkRequestBuilder<TelegramBackupWorker>()
+                .setInputData(Data.Builder().putBoolean("manual", true).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+            WorkManager.getInstance(this@MainActivity).enqueueUniqueWork("myvault_telegram_manual", ExistingWorkPolicy.KEEP, request)
+            return "Telegram backup queued. Android will run it when network is available."
+        }
+        @JavascriptInterface fun listTelegramBackupFiles(): String = telegram.listBackupFiles()
+        @JavascriptInterface fun downloadTelegramBackupFile(fileId: String, name: String): String = fileId.toIntOrNull()?.let { telegram.downloadBackupFile(it, name) } ?: "Invalid Telegram file ID."
         @JavascriptInterface fun telegramConnectionStatus(): String = telegram.status()
         @JavascriptInterface fun logoutTelegram(): String = telegram.logout()
-        @JavascriptInterface fun setTelegramAutoUpload(enabled: Boolean) { getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().putBoolean("auto_upload_imports", enabled).apply() }
+        @JavascriptInterface fun setTelegramAutoUpload(enabled: Boolean) { getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().putBoolean("auto_upload_imports", enabled).apply(); if (enabled) enqueueTelegramBackup() }
         @JavascriptInterface fun telegramAutoUploadEnabled(): String = getSharedPreferences("telegram_secure", MODE_PRIVATE).getBoolean("auto_upload_imports", false).toString()
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun openUrl(url: String) {
@@ -166,6 +188,22 @@ class MainActivity : ComponentActivity() {
         return try { JSONObject(decryptSecretInternal(encrypted)) } catch (_: Exception) { null }
     }
 
+    private fun scheduleTelegramBackup(enabled: Boolean) {
+        val wm = WorkManager.getInstance(this)
+        if (enabled) {
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val request = PeriodicWorkRequestBuilder<TelegramBackupWorker>(6, TimeUnit.HOURS).setConstraints(constraints).build()
+            wm.enqueueUniquePeriodicWork("myvault_telegram_background_backup", ExistingPeriodicWorkPolicy.UPDATE, request)
+            enqueueTelegramBackup()
+        } else wm.cancelUniqueWork("myvault_telegram_background_backup")
+    }
+
+    private fun enqueueTelegramBackup() {
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val request = OneTimeWorkRequestBuilder<TelegramBackupWorker>().setConstraints(constraints).build()
+        WorkManager.getInstance(this).enqueueUniqueWork("myvault_telegram_import_backup", ExistingWorkPolicy.KEEP, request)
+    }
+
     private fun scheduleBackup(enabled: Boolean) {
         val wm = WorkManager.getInstance(this)
         if (enabled) {
@@ -194,10 +232,11 @@ class MainActivity : ComponentActivity() {
             val result = JSONObject().put("ok", true).put("name", destination.name)
                 .put("size", destination.length())
             web.evaluateJavascript("window.onMyVaultImport && window.onMyVaultImport(${result});", null)
-            if (getSharedPreferences("telegram_secure", MODE_PRIVATE).getBoolean("auto_upload_imports", false)) {
+            val tgPrefs = getSharedPreferences("telegram_secure", MODE_PRIVATE)
+            if (tgPrefs.getBoolean("auto_upload_imports", false)) {
                 val queued = telegram.uploadFile(destination)
-                if (!queued) dispatchTelegramEvent(JSONObject().put("type", "status").put("value", "Auto-upload is enabled, but Telegram is not connected or no backup channel is selected."))
-            }
+                if (!queued && tgPrefs.getBoolean("background_backup", false)) enqueueTelegramBackup()
+            } else if (tgPrefs.getBoolean("background_backup", false)) enqueueTelegramBackup()
         } catch (e: Exception) {
             val result = JSONObject().put("ok", false).put("error", e.message ?: "Import failed")
             web.evaluateJavascript("window.onMyVaultImport && window.onMyVaultImport(${result});", null)

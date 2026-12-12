@@ -38,3 +38,12 @@ Never share the OTP, 2-step password, API hash, or TDLib session/database. The s
 ## Dependency provenance
 
 The AAR is community-maintained and is not an official Telegram binary distribution. TDLib itself is Telegram's official client library. Review dependency provenance and licenses before redistributing this APK.
+
+## Background backup and restore (v1.3.0)
+- Enable **Automatic background backup** in Telegram settings. WorkManager schedules a network-constrained check every 6 hours (Android may defer it for battery/network conditions).
+- The worker reuses TDLib's persistent login database and uploads imported files plus locally copied selected-folder contents from `myvault_files` to the selected channel.
+- A local upload index prevents re-uploading unchanged files; changing the file size or modified time queues it again.
+- Use **Load backup files** to list recent channel documents/photos, then Download to save them under `MyVault/Files/Restored` inside app storage.
+- Open MyVault and complete Telegram login once before enabling background backup. The worker cannot complete interactive OTP/2FA prompts while running in the background.
+- Android WorkManager is best-effort, not an exact-time scheduler. Network availability, battery optimization, app force-stop, Telegram limits and device policy can delay work. The app must be opened again after force-stop.
+- Keep a second independent backup for irreplaceable files. Telegram channel content is not an immutable archive.

@@ -9,13 +9,19 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+/** Shares the active TDLib client with WorkManager while the app process is alive. */
+object TelegramSessionRegistry { @Volatile var manager: TelegramManager? = null }
+
 /** Real Telegram user-account integration using Telegram's TDLib JNI API. */
 class TelegramManager(private val context: Context) {
+    init { TelegramSessionRegistry.manager = this }
+
     @Volatile private var client: Client? = null
     @Volatile private var ready = false
     @Volatile private var selectedChatId: Long? = null
     private val chats = ConcurrentHashMap<Long, TdApi.Chat>()
     private val channelSupergroupIds = ConcurrentHashMap.newKeySet<Long>()
+    private val downloadable = ConcurrentHashMap<Int, String>()
     private val prefs = context.getSharedPreferences("telegram_secure", Context.MODE_PRIVATE)
 
     @Synchronized fun connect(): String {
@@ -43,6 +49,20 @@ class TelegramManager(private val context: Context) {
             is TdApi.UpdateAuthorizationState -> handleAuth(update.authorizationState)
             is TdApi.UpdateNewChat -> chats[update.chat.id] = update.chat
             is TdApi.UpdateChatTitle -> chats[update.chatId]?.let { it.title = update.title }
+            is TdApi.UpdateFile -> {
+                val f = update.file
+                if (f.local.isDownloadingCompleted && f.local.path.isNotBlank()) {
+                    val name = downloadable.remove(f.id) ?: "telegram_file_${f.id}"
+                    try {
+                        val targetDir = File(context.filesDir, "myvault_files/Restored").apply { mkdirs() }
+                        val target = File(targetDir, name).let { original ->
+                            if (!original.exists()) original else File(targetDir, "${System.currentTimeMillis()}_${name}")
+                        }
+                        File(f.local.path).copyTo(target, overwrite = false)
+                        emit("download", JSONObject().put("name", target.name).put("ok", true).put("path", target.absolutePath))
+                    } catch (e: Exception) { emit("download", JSONObject().put("name", name).put("ok", false).put("error", e.message ?: "Copy failed")) }
+                }
+            }
         }
     }
 
@@ -66,9 +86,12 @@ class TelegramManager(private val context: Context) {
                     deviceModel = Build.MODEL ?: "Android"
                     systemVersion = Build.VERSION.RELEASE ?: "Android"
                     applicationVersion = "MyVault ${BuildConfig.VERSION_NAME}"
+                    enableStorageOptimizer = true
+                    ignoreFileNames = false
                 }
                 send(p)
             }
+            is TdApi.AuthorizationStateWaitEncryptionKey -> send(TdApi.CheckDatabaseEncryptionKey())
             is TdApi.AuthorizationStateWaitPhoneNumber -> emit("auth", "phone")
             is TdApi.AuthorizationStateWaitCode -> emit("auth", "code")
             is TdApi.AuthorizationStateWaitPassword -> emit("auth", "password")
@@ -108,6 +131,17 @@ class TelegramManager(private val context: Context) {
         when (obj) {
             is TdApi.Error -> emit("error", "Telegram error ${obj.code}: ${obj.message}")
             is TdApi.Chats -> obj.chatIds.forEach { id -> send(TdApi.GetChat(id)) }
+            is TdApi.Messages -> obj.messages.forEach { message ->
+                val content = message.content
+                if (content is TdApi.MessageDocument) {
+                    val doc = content.document
+                    emit("backup_file", JSONObject().put("id", doc.document.id).put("name", doc.fileName).put("size", doc.document.size.toString()))
+                } else if (content is TdApi.MessagePhoto) {
+                    val photo = content.photo
+                    val best = photo.sizes.maxByOrNull { it.photo.size }
+                    if (best != null) emit("backup_file", JSONObject().put("id", best.photo.id).put("name", "photo_${message.id}.jpg").put("size", best.photo.size.toString()))
+                }
+            }
             is TdApi.Chat -> {
                 chats[obj.id] = obj
                 if (obj.type is TdApi.ChatTypeSupergroup) {
@@ -148,7 +182,7 @@ class TelegramManager(private val context: Context) {
             ?: return "Select your private MyVault Backup channel first."
         selectedChatId = id
         val dir = File(context.filesDir, "myvault_files")
-        val files = dir.listFiles()?.filter { it.isFile } ?: emptyList()
+        val files = dir.walkTopDown().filter { it.isFile && !it.parentFile?.name.equals("Restored", ignoreCase = true) }.toList()
         if (files.isEmpty()) return "No imported files found. Import photos or documents into MyVault first."
         var queued = 0
         files.forEach { file -> if (uploadFile(file)) queued++ }
@@ -159,9 +193,7 @@ class TelegramManager(private val context: Context) {
     fun uploadFile(file: File): Boolean {
         if (!ready || !file.isFile) return false
         val id = selectedChatId ?: prefs.getString("selected_channel_id", null)?.toLongOrNull() ?: return false
-        val content = TdApi.InputMessageDocument().apply {
-            document = TdApi.InputFileLocal(file.absolutePath) as TdApi.InputFile
-        }
+        val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, false, null)
         val request = TdApi.SendMessage().apply { chatId = id; inputMessageContent = content }
         send(request) { result ->
             if (result is TdApi.Message) emit("upload", JSONObject().put("name", file.name).put("ok", true).put("messageId", result.id.toString()))
@@ -170,6 +202,25 @@ class TelegramManager(private val context: Context) {
         return true
     }
 
+
+    fun listBackupFiles(): String {
+        if (!ready) return "Connect Telegram first."
+        val id = selectedChatId ?: prefs.getString("selected_channel_id", null)?.toLongOrNull()
+            ?: return "Select your backup channel first."
+        send(TdApi.GetChatHistory(id, 0, 0, 100, false))
+        return "Loading recent backup files from Telegram…"
+    }
+
+    fun downloadBackupFile(fileId: Int, name: String): String {
+        if (!ready) return "Connect Telegram first."
+        if (fileId <= 0) return "Invalid Telegram file identifier."
+        downloadable[fileId] = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "telegram_file_$fileId" }
+        send(TdApi.DownloadFile(fileId, 32, 0, 0, false))
+        return "Download requested. MyVault will save it under Files/Restored when Telegram finishes."
+    }
+
+    fun isReady(): Boolean = ready
+    fun hasClient(): Boolean = client != null
     fun status(): String = when { ready -> "Telegram connected"; client != null -> "Telegram login in progress"; else -> "Telegram not connected" }
 
     fun logout(): String {
