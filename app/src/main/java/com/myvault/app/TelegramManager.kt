@@ -191,8 +191,8 @@ class TelegramManager(private val context: Context) {
     fun uploadFile(file: File): Boolean {
         if (!ready || !file.isFile) return false
         val id = selectedChatId ?: prefs.getString("selected_channel_id", null)?.toLongOrNull() ?: return false
-        val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, null)
-        val request = TdApi.SendMessage(id, 0L, null, null, content)
+        val content = TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, false, null)
+        val request = TdApi.SendMessage(id, null, null, null, null, content)
         send(request) { result ->
             if (result is TdApi.Message) emit("upload", JSONObject().put("name", file.name).put("ok", true).put("messageId", result.id.toString()))
             else if (result is TdApi.Error) emit("upload", JSONObject().put("name", file.name).put("ok", false).put("error", result.message))
