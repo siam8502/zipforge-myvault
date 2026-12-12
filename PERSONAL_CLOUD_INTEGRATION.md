@@ -187,3 +187,7 @@ Important: Actions secrets injected into a build can still become extractable if
 
 ## Current code status
 The starter package is not yet a cloud-connected release. These instructions specify the intended integration accurately; they do not claim OAuth or TDLib has already been implemented or tested.
+
+
+## Telegram credential preparation update
+The app now accepts API ID, API hash and the intended private-channel title in its Telegram panel. The API values are encrypted with an Android Keystore AES-GCM key before being stored in app-private preferences. The API hash is cleared from the HTML input after saving. This is not Telegram authorization. Do not display a connected badge or start cloud backup until TDLib reports AuthorizationStateReady and the channel has been verified as writable.

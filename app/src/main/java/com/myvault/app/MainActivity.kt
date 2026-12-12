@@ -10,10 +10,22 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
@@ -21,6 +33,17 @@ class MainActivity : ComponentActivity() {
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) importFile(uri)
+    }
+    private val multiPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { importFile(it) }
+    }
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            getSharedPreferences("backup", MODE_PRIVATE).edit().putString("folder_uri", uri.toString()).apply()
+            scheduleBackup(false)
+            web.evaluateJavascript("window.refreshBackupStatus && window.refreshBackupStatus()", null)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,8 +61,28 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class Bridge {
-        @JavascriptInterface fun chooseFile() {
-            runOnUiThread { picker.launch(arrayOf("*/*")) }
+        @JavascriptInterface fun chooseFile() { runOnUiThread { picker.launch(arrayOf("*/*")) } }
+        @JavascriptInterface fun chooseMultipleFiles() { runOnUiThread { multiPicker.launch(arrayOf("*/*")) } }
+        @JavascriptInterface fun chooseBackupFolder() { runOnUiThread { folderPicker.launch(null) } }
+        @JavascriptInterface fun autoBackupEnabled(): String = getSharedPreferences("backup", MODE_PRIVATE).getBoolean("enabled", false).toString()
+        @JavascriptInterface fun backupStatus(): String {
+            val p = getSharedPreferences("backup", MODE_PRIVATE)
+            return when { p.getString("folder_uri", null) == null -> "Choose a folder first"; p.getBoolean("enabled", false) -> "Automatic backup enabled"; else -> "Folder selected · automatic backup paused" }
+        }
+        @JavascriptInterface fun setAutoBackup(enabled: Boolean) {
+            getSharedPreferences("backup", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
+            scheduleBackup(enabled)
+            runOnUiThread { web.evaluateJavascript("window.refreshBackupStatus && window.refreshBackupStatus()", null) }
+        }
+        @JavascriptInterface fun runBackupNow(): String {
+            val p = getSharedPreferences("backup", MODE_PRIVATE)
+            val uri = p.getString("folder_uri", null) ?: return "Choose an automatic backup folder first."
+            return try {
+                p.edit().putBoolean("enabled", true).apply()
+                val request = androidx.work.OneTimeWorkRequestBuilder<BackupWorker>().build()
+                WorkManager.getInstance(this@MainActivity).enqueue(request)
+                "Backup queued. It will copy selected-folder contents into this app's local storage."
+            } catch (_: Exception) { "Could not start backup. Enable automatic backup and try again." }
         }
         @JavascriptInterface fun listFiles(): String {
             val arr = JSONArray()
@@ -49,12 +92,65 @@ class MainActivity : ComponentActivity() {
             }
             return arr.toString()
         }
+        @JavascriptInterface fun saveTelegramConfig(apiId: String, apiHash: String, channelName: String): String {
+            if (apiId.toIntOrNull() == null || apiId.isBlank() || !apiHash.matches(Regex("[A-Fa-f0-9]{20,80}"))) return "Invalid API ID or API hash format. Check my.telegram.org."
+            return try {
+                val payload = JSONObject().put("api_id", apiId.trim()).put("api_hash", apiHash.trim()).put("channel", channelName.trim().ifBlank { "MyVault Backup" }).toString()
+                val encrypted = encryptSecret(payload)
+                getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().putString("config", encrypted).apply()
+                "Telegram API details saved encrypted on this device. Login and cloud upload are not active until the TDLib connection module is built and initialized."
+            } catch (e: Exception) { "Could not securely save Telegram settings: ${e.message ?: "unknown error"}" }
+        }
+        @JavascriptInterface fun telegramSetupStatus(): String = if (getSharedPreferences("telegram_secure", MODE_PRIVATE).contains("config")) "API details saved on this device · Telegram login not connected" else "API details not configured"
+        @JavascriptInterface fun clearTelegramConfig(): String {
+            getSharedPreferences("telegram_secure", MODE_PRIVATE).edit().clear().apply()
+            return "Saved Telegram API settings cleared from this device."
+        }
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun openUrl(url: String) {
             if (url.startsWith("https://")) runOnUiThread {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             }
         }
+    }
+
+    private fun encryptSecret(plain: String): String {
+        val alias = "myvault_telegram_config_key"
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        var key = ks.getKey(alias, null) as? SecretKey
+        if (key == null) {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build())
+            key = generator.generateKey()
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+    }
+
+    private fun decryptSecret(encoded: String): String {
+        val raw = Base64.decode(encoded, Base64.NO_WRAP)
+        require(raw.size > 12) { "Invalid encrypted settings" }
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = ks.getKey("myvault_telegram_config_key", null) as SecretKey
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw.copyOfRange(0, 12)))
+        return String(cipher.doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8)
+    }
+
+    private fun readTelegramConfigForNativeModule(): JSONObject? {
+        val encrypted = getSharedPreferences("telegram_secure", MODE_PRIVATE).getString("config", null) ?: return null
+        return try { JSONObject(decryptSecret(encrypted)) } catch (_: Exception) { null }
+    }
+
+    private fun scheduleBackup(enabled: Boolean) {
+        val wm = WorkManager.getInstance(this)
+        if (enabled) {
+            val request = PeriodicWorkRequestBuilder<BackupWorker>(24, TimeUnit.HOURS).build()
+            wm.enqueueUniquePeriodicWork("myvault_automatic_backup", ExistingPeriodicWorkPolicy.UPDATE, request)
+        } else wm.cancelUniqueWork("myvault_automatic_backup")
     }
 
     private fun importFile(uri: Uri) {

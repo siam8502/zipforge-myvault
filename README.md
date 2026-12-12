@@ -11,14 +11,20 @@ A GitHub Actions-buildable Android starter for the MyVault concept.
 - Light/dark theme toggle
 - GitHub Actions workflow that builds a debug APK
 
+## Telegram preparation included in this revision
+- Telegram API ID / API hash entry inside the Android app
+- API settings encrypted at rest with an Android Keystore AES-GCM key
+- Clear saved Telegram configuration control
+- The UI clearly distinguishes saved credentials from an authenticated Telegram session
+
 ## Not yet implemented
-This is an honest starter build, not the finished cloud-storage product.
+This is still a staged build, not a completed cloud-storage product.
+- TDLib native binaries and Java bindings are not bundled in this ZIP
+- Telegram phone / OTP / 2-step authorization, channel discovery, uploads and restore
 - Google Drive OAuth and API operations
-- Personal Telegram account integration through TDLib
-- Automatic background backup
 - Cloud quota aggregation
-- Encrypted Private Vault / biometric lock
-- AI face grouping and cross-device restore
+- Encrypted file contents / Private Vault and biometric lock
+- Cross-device restore and verified cloud manifest
 
 The interface labels these providers as not connected. No fake connection or upload success is shown.
 
@@ -66,7 +72,16 @@ See [PERSONAL_CLOUD_INTEGRATION.md](PERSONAL_CLOUD_INTEGRATION.md) for the multi
 
 
 ## Important build status
-This ZIP builds a **local-first Android starter APK**, not a completed cloud-backup client. The account rows now open setup panels and official documentation, but neither provider is authenticated in this build. Telegram requires a native TDLib integration; Google Drive requires Android OAuth plus Drive API integration. Do not treat the visible setup panels as a successful connection. Imported files remain in app-private local storage.
+This ZIP builds a **local-first Android starter APK**, not a completed cloud-backup client. The Telegram panel can securely save API configuration on-device, but it does not authenticate the Telegram account. Neither provider is connected for cloud transfers in this build. Telegram requires a native TDLib integration; Google Drive requires Android OAuth plus Drive API integration. Do not treat the visible setup panels as a successful connection. Imported files remain in app-private local storage.
 
 ## Build
 Push this folder to a GitHub repository and run **Actions → Build MyVault APK → Run workflow**. Download the `MyVault-debug-apk` artifact from the completed workflow.
+
+
+## Telegram setup in this revision
+1. Install the APK. Open Profile → Telegram storage.
+2. Enter the API ID and API hash obtained from my.telegram.org and keep them private.
+3. Save the configuration. The app encrypts the settings using an Android Keystore AES-GCM key.
+4. This is configuration only. It does not yet log in or upload anything. The next milestone must add the official TDLib Android native build, phone/OTP/2FA authorization, private-channel selection, resumable upload queue and restore manifest.
+
+TDLib Android native build instructions: https://github.com/tdlib/td/tree/master/example/android. TDLib's own docs explain that Android requires native libraries and Java/JNI bindings; this cannot be replaced by a Telegram bot token.
